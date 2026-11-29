@@ -157,3 +157,10 @@
     init();
   }
 })();
+
+// Detailed coordinate proofs remain optional on screen and complete on paper.
+(() => {
+  let closed=[];
+  addEventListener('beforeprint',()=>{closed=[...document.querySelectorAll('details.dimension-proof')].filter(d=>!d.open);closed.forEach(d=>d.open=true);});
+  addEventListener('afterprint',()=>closed.forEach(d=>d.open=false));
+})();

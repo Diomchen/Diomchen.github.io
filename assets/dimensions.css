@@ -1,4 +1,11 @@
 /* A tensor is shown as named, selectable 2-D slices, never an opaque 4-D box. */
+.dimension-first { margin:1.1rem 0; font-family:var(--sans); }
+.dimension-first h3 { font-size:1.02rem; margin:.5rem 0; }
+.dimension-first ol { display:flex; flex-wrap:wrap; list-style:decimal inside; gap:.7rem 1.5rem; padding:0; }
+.dimension-first li { background:var(--blue-soft,#e9f2f6); padding:.55rem .8rem; font-size:.87rem; }
+.dimension-first p { font-size:.88rem; }
+.dimension-proof { margin:.8rem 0 1.5rem; border-top:1px solid var(--rule); }
+.dimension-proof > summary { cursor:pointer; font: .88rem var(--sans); padding:.8rem 0; }
 .dimension-page { max-width:var(--page-width); }
 .dimension-page > p,.dimension-page > header,.dimension-page > .key { max-width:64rem; }
 .dimension-page h2 { scroll-margin-top:1.5rem; }
@@ -46,6 +53,7 @@
 .dimension-matrix td.is-active button { color:#4e3400; background:#fff0c2; border:2px solid #936000; font-weight:700; }
 .dimension-proof { margin-top:1rem; padding:.8rem 1rem; background:#fff9e9; border:1px solid #d7be83; line-height:1.7; font-size:.9rem; overflow-wrap:anywhere; }
 .dimension-proof code { white-space:normal; }
+details.dimension-proof { padding:0; background:transparent; border:0; border-top:1px solid var(--rule); }
 .dimension-warning { border-left:4px solid var(--accent); padding:.7rem 1rem; background:#f9efea; }
 .dimension-inline { border:1px solid #b8cbd4; padding:1rem; background:#f5f9fa; margin:2rem 0; }
 .dimension-inline h2 { margin-top:.2rem; }

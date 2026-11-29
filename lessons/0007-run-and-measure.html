@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>07 · 跑起来并测量</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>环境：WSL + CUDA</span>
     <span>前置：01–06</span>
   </p>
-</header><div class="aside"><strong>先准备课程源码目录。</strong><p>在线站点未打包完整上游仓库。请按<a href="../reference/start-here.html#sources">固定源码获取步骤</a>创建 vendor/nano-vllm，再执行本课命令。下方硬件示例以4070 Ti为参考，按自己的环境核对。</p></div>
+</header><div class="aside"><strong>先准备课程源码目录。</strong><p>在线站点未打包完整上游仓库。请按<a href="../reference/start-here.html#sources">固定源码获取步骤</a>创建 vendor/nano-vllm，再执行本课命令。下方硬件示例以4070 Ti为参考，按自己的环境核对。</p></div><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：TTFT与ITL，从哪两个事件之间量？</p><img src="../assets/diagrams/0029-2.svg" alt="TTFT与ITL，从哪两个事件之间量？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>TTFT从请求到首输出；ITL只量相邻两次输出之间。</p><figcaption>横轴只表示事件顺序，无比例尺、不提供性能数值。 <a href="0029-vllm-runner-and-measurement.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END -->
 
 <h2><span class="num">1</span>环境自检（5 分钟）</h2>
 

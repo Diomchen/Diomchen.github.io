@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>13 · MoE 与 EPLB</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>model_executor/eplb/policy.py</code>（140 行）</span>
     <span>前置：05、12</span>
   </p>
-</header><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：复制热门专家，token怎么找到新副本？</p><img src="../assets/diagrams/0031-1.svg" alt="复制热门专家，token怎么找到新副本？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>E0两份各估50；每rank放一个E0，再各放一个冷专家。</p><figcaption>单历史步估计：E0=100、E1=20、E2=20，4槽、2rank。 <a href="0031-deepinfer-moe-placement.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END --><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
 
 <h2><span class="num">1</span>MoE 的并行方式：EP</h2>
 

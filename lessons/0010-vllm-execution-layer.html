@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>10 · vLLM 执行层</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>vllm/v1/executor/</code> · <code>vllm/v1/worker/</code> · <code>vllm/config/compilation.py</code></span>
     <span>前置：06、08</span>
   </p>
-</header><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：6行packed输入，分别属于哪条请求？</p><img src="../assets/diagrams/0029-1.svg" alt="6行packed输入，分别属于哪条请求？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>按query_start_loc=[0,2,3,6]分段，末行是1、2、5。</p><figcaption>A/B/C本轮数[2,1,3]、原computed[4,10,0]；无spec/CP。 <a href="0029-vllm-runner-and-measurement.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END --><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
 
 <h2><span class="num">1</span>Executor：谁来跑这一批</h2>
 

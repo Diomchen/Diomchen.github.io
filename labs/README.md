@@ -2,6 +2,19 @@
 
 # 数值实验
 
+## 消耗与瓶颈：解析计数实验
+
+配合 [8步前向账本](../reference/transformer-costs.html) 和33–36课，只需Python标准库：
+
+```bash
+python3 labs/cost_lab.py --self-test
+python3 labs/cost_lab.py --model toy --tokens 3
+python3 labs/cost_lab.py --tokens 4096 --causal
+python3 labs/cost_lab.py --mode decode --context 4096 --batch 8
+```
+
+先预测长度翻倍、batch增大、GQA改MHA时，FLOPs与KV如何变化，再核对输出。脚本只给解析数量，不测GPU；权重流量代理、元素容量、实际峰值和执行时间是不同量。默认只投影每请求末行logits，`--all-logits`改为本轮所有行。
+
 ## 维度转换：逐元素打印与核对
 
 配合 [逐格维度图解](../reference/dimension-walkthrough.html) 运行：

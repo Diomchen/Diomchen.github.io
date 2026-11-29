@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>09 · vLLM 的调度与 KV 管理</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>v1/core/sched/scheduler.py</code> · <code>v1/core/kv_cache_manager.py</code> · <code>v1/core/block_pool.py</code></span>
     <span>前置：08</span>
   </p>
-</header><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：32-token prompt全命中，为何只跳过16？</p><img src="../assets/diagrams/0028-2.svg" alt="32-token prompt全命中，为何只跳过16？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>常规生成还需末位置hidden：最多31，再向下按整块对齐成16。</p><figcaption>标准full attention单group、block_size16的固定vLLM路径。 <a href="0028-vllm-prefix-block-pool.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END --><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
 
 <h2><span class="num">1</span>预算：三个数字同时约束</h2>
 

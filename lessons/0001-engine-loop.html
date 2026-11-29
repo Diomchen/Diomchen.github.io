@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>01 · 90 行，一个推理引擎</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>nanovllm/engine/llm_engine.py</code></span>
     <span>前置：无</span>
   </p>
-</header>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：prompt没算完，候选能追加吗？</p><img src="../assets/diagrams/0024-1.svg" alt="prompt没算完，候选能追加吗？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>看第1轮C=4&lt;6，所以不追加；第2轮完成prompt才追加。</p><figcaption>prompt6、预算4、无prefix命中；N=已知ID数，C=缓存进度。 <a href="0024-nano-state-trace.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END -->
 
 <p>面试里问「讲讲 vLLM 的原理」，大部分人从 PagedAttention 开始背。但面试官真正想听的是：<strong>一个请求进来之后，引擎每一轮在干什么，为什么必须这样分。</strong></p>
 

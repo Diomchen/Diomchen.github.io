@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>08 · vLLM v1 架构总览</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>vllm/v1/engine/</code> · <code>vllm/v1/core/</code></span>
     <span>前置：01–07</span>
   </p>
-</header><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：本轮算8个token，能产出8个token吗？</p><img src="../assets/diagrams/0027-1.svg" alt="本轮算8个token，能产出8个token吗？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>C还没完成prompt；A/B各出1个，输入数与输出数不同。</p><figcaption>无spec、无在途、KV足够；预算8按[1,6,1]分配。 <a href="0027-vllm-token-ledger.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END --><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
 
 <h2><span class="num">1</span>先看规模差在哪</h2>
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>02 · KV cache 与 block manager</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>engine/block_manager.py</code>（120 行）</span>
     <span>前置：01</span>
   </p>
-</header>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：位置6，为什么写入物理槽10？</p><img src="../assets/diagrams/0025-1.svg" alt="位置6，为什么写入物理槽10？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>先算逻辑块1，再读table[1]=2，最后加块内偏移2。</p><figcaption>教学block_size=4，block_table=[5,2,7]；slot不是完整字节地址。 <a href="0025-nano-memory-lifecycle.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END -->
 
 <div class="lesson-nav no-print">
   <a href="../reference/glossary.html#memory">术语：Block / Block table / ref_count</a>
@@ -37,7 +37,7 @@
 <p>三个问题会立刻出现：</p>
 
 <ul>
-  <li><strong>内部碎片</strong>：请求实际只生成 200 个 token，却占了 4096 的坑。上节课算过，4096 个 token 是 448 MiB——一条短请求就吃掉半张卡的 KV 预算。</li>
+  <li><strong>内部碎片</strong>：请求实际只生成 200 个 token，却预留了 4096 的坑。标准BF16配置下，4096 个 token 是 448 MiB；预留未用空间会挤占其它请求的 KV 预算。</li>
   <li><strong>外部碎片</strong>：请求结束释放后，显存里留下大小不一的空洞，下一个请求要的长度可能刚好塞不进去。</li>
   <li><strong>无法共享</strong>：两个请求用同一段系统提示词，KV 明明一模一样，却各自存了一份。</li>
 </ul>

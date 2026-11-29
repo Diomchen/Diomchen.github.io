@@ -38,6 +38,14 @@
 - 中文：知乎「推理加速 / vLLM」话题下的高赞长文
   用于：中文语境下的面试题复盘。**注意**：质量参差，只作补充，事实以源码和论文为准。
 
+## 2026-11-30：消耗、瓶颈与网络对照
+
+- [Attention Is All You Need v7](https://arxiv.org/html/1706.03762v7)，Figure 1、§3–4 / Table 1：三种attention、FFN、位置依赖、卷积dilation条件。用于33、36课。
+- [NVIDIA Matrix Multiplication Background](https://docs.nvidia.com/deeplearning/performance/dl-performance-matrix-multiplication/index.html)：2MKN FLOPs与传输限制。用于34课。
+- [Scaling Book / Rooflines](https://jax-ml.github.io/scaling-book/roofline/)，Google DeepMind作者：算术强度与理想下界。用于35课，不移植其它硬件数据。
+- [Convolutional Sequence to Sequence Learning](https://arxiv.org/abs/1705.03122)：卷积序列模型补读；不引用历史加速比作为本地性能。
+- [课程来源与计数边界](docs/research/transformer-costs-2026-11-30.md)：公式、Qwen实例、近似条件与验证范围。
+
 ## Gaps
 
 - **缺少**：系统的中文「从零实现推理引擎」教程。目前只能靠源码 + 英文论文，课程本身在补这个缺口。

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>06 · CUDA Graph 与 torch.compile</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>model_runner.py</code> L195–257 · <code>layers/sampler.py</code></span>
     <span>前置：04</span>
   </p>
-</header>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：3条请求用4槽图，多的一槽怎么办？</p><img src="../assets/diagrams/0026-2.svg" alt="3条请求用4槽图，多的一槽怎么办？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>第3槽是padding：slot=−1、context=0，输出只取前3行。</p><figcaption>固定nano decode捕获桶例子；model forward在图内，LM head仍在图外。 <a href="0026-nano-runner-graph.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END -->
 
 <h2><span class="num">1</span>先算一笔启动开销</h2>
 

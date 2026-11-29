@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>14 · DSpark 与确定性推理</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>model_executor/models/mtp/dflash.py</code> · <code>environ.py</code></span>
     <span>前置：11、13</span>
   </p>
-</header><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：第二个draft的收益，为何要乘前一个？</p><img src="../assets/diagrams/0032-1.svg" alt="第二个draft的收益，为何要乘前一个？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>先算A2=0.45、B2=0.2，再比较验证候选的预计收益。</p><figcaption>A置信度[0.9,0.5]、B[0.8,0.25]；不是实际接受结果。 <a href="0032-deepinfer-dspark-state.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END --><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
 
 <h2><span class="num">1</span>DFlash：一次猜 5 个</h2>
 

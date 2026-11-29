@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>12 · DeepInfer 总览</title>
 <link rel="stylesheet" href="../assets/course.css?v=2">
-</head>
+<link rel="stylesheet" href="../assets/deep-dive.css"></head>
 <body>
 <div class="page">
 
@@ -24,7 +24,7 @@
     <span>源码：<code>deepinfer/engine/llm_engine.py</code> · <code>csrc/engine/</code></span>
     <span>前置：08–11</span>
   </p>
-</header><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
+</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：跨进C++后，交给worker的是什么？</p><img src="../assets/diagrams/0030-1.svg" alt="跨进C++后，交给worker的是什么？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>请求对象跨边界入队，调度后变成含q/k长度的metadata。</p><figcaption>固定公开实现的Python/pybind/C++边界；不是完整线上服务架构。 <a href="0030-deepinfer-runtime-boundary.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END --><div class="aside"><span class="label">2026-11-08 源码校正</span><p>本页已按本地固定commit修正相关描述。<a href="../reference/framework-map.html">三框架对照</a> · <a href="../reference/source-map.html">带行号的离线证据</a> · <a href="../docs/research/framework-deep-dive-2026-11-08.md">核查与勘误详情</a>。</p></div>
 
 <h2><span class="num">1</span>它是什么</h2>
 

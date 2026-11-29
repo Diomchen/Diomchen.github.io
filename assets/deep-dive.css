@@ -5,6 +5,8 @@
 :focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
 .visual { margin:1.8rem 0; padding:1rem; border:1px solid var(--rule); background:#fff; break-inside:avoid; overflow-x:auto; }
 .visual img { display:block; width:100%; min-width:560px; height:auto; }
+.figure-question { font-family:var(--sans); font-size:1.02rem; font-weight:600; margin:0 0 .8rem; }
+.figure-read { margin:.7rem 0 .3rem; padding-left:.8rem; border-left:2px solid var(--blue); font-family:var(--sans); font-size:.87rem; }
 .page p,.page li,.page dd,.page h1,.page h2,.page h3 { overflow-wrap:anywhere; }
 .lesson-toc a { white-space:normal; }
 .lesson-card .no { grid-column:1; grid-row:1; }
