@@ -63,3 +63,14 @@ python labs/inference_lab.py all
 数学实验以 float64 小随机矩阵隔离算法问题，不能代表 BF16 GPU kernel 的误差范围、模型质量或吞吐。单卡GPU实跑沿原课程07，在既有WSL环境中完成；用 `benchmark-template.csv` 记真实数据，未知指标留空。只有总generate耗时，不能编造TTFT/ITL。
 
 每次练习先预测结果，再运行；隔1、3、7天不看答案重做。自评只保存在页面的浏览器localStorage，学习掌握记录需后续对话中有实际证据后再更新。
+# Transformer演进：标准库对照实验（37–40课）
+
+配合[演进图解](../reference/transformer-evolution.html)，在课程根目录的WSL终端运行：
+
+```bash
+bash labs/run-wsl.sh evolution
+python3 labs/evolution_lab.py --kv-heads 1
+python3 labs/evolution_lab.py --gate-width 3072
+```
+
+先预测：减少KV头是否也减少QK/AV配对？SwiGLU保持相同中间宽度时是否更省参数？脚本给出解析账本，并验证RoPE共同平移、LN/RMSNorm平移负对照、同一GQA模型的两种等价实现、MLA内容分支线性重排。它只用Python标准库，不下载模型；不验证训练质量，也不产生4070 Ti实测性能。

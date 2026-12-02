@@ -12,7 +12,11 @@ case "${1:-cpu}" in
   dimensions) "$LAB_PYTHON" labs/dimension_lab.py ;;
   costs) "$LAB_PYTHON" labs/cost_lab.py --self-test ;;
   kernel) "$LAB_PYTHON" labs/kernel_lab.py --self-test ;;
+  evolution)
+    "$LAB_PYTHON" labs/evolution_lab.py --self-test
+    "$LAB_PYTHON" labs/evolution_lab.py --experiments
+    ;;
   gpu) "$LAB_PYTHON" labs/gpu_lab.py --suite all --dtype fp32 ;;
   bf16) "$LAB_PYTHON" labs/gpu_lab.py --suite all --dtype bf16 --out labs/results/gpu-bf16 ;;
-  *) printf '%s\n' 'Usage: bash labs/run-wsl.sh [cpu|dimensions|costs|kernel|diagnose|gpu|bf16]'; exit 2 ;;
+  *) printf '%s\n' 'Usage: bash labs/run-wsl.sh [cpu|dimensions|costs|kernel|evolution|diagnose|gpu|bf16]'; exit 2 ;;
 esac
