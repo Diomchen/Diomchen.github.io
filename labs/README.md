@@ -2,6 +2,20 @@
 
 # 数值实验
 
+## 第04课：跟踪一行新KV
+
+配合[KV写入与Attention动态图解](../lessons/0004-attention-slot-mapping.html)，只需Python标准库：
+
+```bash
+python3 labs/kernel_lab.py --self-test
+python3 labs/kernel_lab.py --mode decode
+python3 labs/kernel_lab.py --mode prefill --query 1
+python3 labs/kernel_lab.py --mode prefix --query 2
+python3 labs/kernel_lab.py --relocate
+```
+
+打印本轮输入行、时间位置、物理槽、读回顺序、分数、权重和输出。更换物理块后输出保持不变；写错新V会改变结果。它是数值逻辑模拟，不执行Triton，不测GPU耗时。
+
 ## 消耗与瓶颈：解析计数实验
 
 配合 [8步前向账本](../reference/transformer-costs.html) 和33–36课，只需Python标准库：

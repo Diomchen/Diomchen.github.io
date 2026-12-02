@@ -1,275 +1,84 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>04 · Attention 层与采样</title>
-<link rel="stylesheet" href="../assets/course.css?v=2">
-<link rel="stylesheet" href="../assets/deep-dive.css"><link rel="stylesheet" href="../assets/dimensions.css"></head>
-<body>
-<div class="page">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>04 · KV 写入与 Attention 动态图解</title><link rel="stylesheet" href="../assets/course.css?v=2"><link rel="stylesheet" href="../assets/deep-dive.css"><link rel="stylesheet" href="../assets/dimensions.css"><link rel="stylesheet" href="../assets/kernel-lab.css"><script defer src="../assets/kernel-lab.js"></script></head><body><a class="skip-link" href="#main">跳到正文</a><main class="page" id="main"><nav class="lesson-nav"><a href="0003-scheduler-preemption.html">← 03 调度与抢占</a><a href="../index.html">课程索引</a><a href="0005-tensor-parallel.html">05 张量并行 →</a></nav><header>
+<p class="kicker">课程 04 · 计算内核 · 图解重写 2026-12-02</p>
+<h1>一个新 token：KV 写到哪，Attention 又读了什么？</h1>
+<p class="dek">只追踪位置 3。看它把 K/V 存进第 1 格，再让 Q 按时间顺序读回四份 K/V，算出一个新向量。</p>
+<p class="meta"><span>核心图解约 15 分钟</span><span>源码与扩展按需展开</span><span>前置：02、03；知道 Q/K/V 的作用</span></p>
+</header>
+<div class="key"><span class="label">这一课只拿下一个结果</span><p>能指着图解释：<strong>slot_mapping 管新 KV 往哪写，block_table 管历史 KV 去哪找；Attention 输出向量，不直接输出 token ID。</strong></p></div>
+<h2 id="start">先把情境固定下来</h2>
+<p>请求 A 已处理位置 0、1、2；上一步选出了位置 3 的 token。现在把这个 token 喂回模型。在<strong>某一层</strong>，它已经投影出 Q₃、K₃、V₃。本课从这里开始，暂时不管投影怎样算。</p>
+<div class="kernel-roles"><p><b>Q₃ · 本轮提问</b><span>留在当前计算中，与各个 K 比较。</span></p><p><b>K₃ · 供匹配</b><span>存入这一层的 K cache。</span></p><p><b>V₃ · 供汇总</b><span>存入同一位置的 V cache。</span></p></div>
+<p>下面只有 <strong>1 个 head、每头 2 维、块长 2</strong>，所有数值都是教学算例。物理块号只是缓存地址，不是 token 编号；一个 slot 同时代表 K cache 和 V cache 中对应的一行。</p>
+<h2 id="animation">按“下一步”，跟着数据走</h2>
+<p>默认暂停。先走完 decode，再切换“第一次输入”和“复用前缀”。图中的移动点表示数据去向，<strong>播放速度不代表 GPU 耗时</strong>。</p>
+<section class="kernel-lab" data-kernel-lab aria-label="KV写入与Attention逐步实验">
+<p>启用 JavaScript 后可播放、逐步前进、切换情境。下面的静态算例和源码说明在离线及禁用脚本时仍可阅读。</p>
+</section>
+<h2 id="three-indices">停一下：0、3、1 为什么同时出现？</h2>
+<p>默认 decode 只有这一行新输入，所以它的<strong>本轮行号是 0</strong>。它在请求 A 里的<strong>时间位置是 3</strong>。缓存块由分配器决定，本例它的<strong>物理槽号是 1</strong>。三个数分别回答三个问题：</p>
+<div class="table-scroll"><table><thead><tr><th>索引</th><th>默认值</th><th>回答什么</th></tr></thead><tbody><tr><td>本轮输入行 n</td><td>0</td><td>从新生成的 K/V 张量中取哪一行？</td></tr><tr><td>请求内 position</td><td>3</td><td>这是第几个位置？RoPE 使用哪个位置？</td></tr><tr><td>缓存 slot</td><td>1</td><td>这一行 K/V 放到缓存的哪格？</td></tr></tbody></table></div>
+<div class="equation">逻辑块 = 3 // 2 = 1 → 查 table[1] = 0 → 块内偏移 = 3 % 2 = 1<br>slot = 物理块 × 块长 + 偏移 = 0 × 2 + 1 = <strong>1</strong><br>本轮 slot_mapping = [1]，表示“本轮第 0 行 K/V 写到缓存 slot 1”。</div>
+<p><strong>写完后，读取顺序仍是时间顺序：</strong>位置 [0,1,2,3] → 物理槽 [6,7,0,1]。不是从 slot 0 一直读到 slot 3，也不是只读刚写的 slot 1。<a href="../reference/source/nano-decode-inputs.html">证据：prepare_decode</a> · <a href="../reference/source/nano-store-kv.html">证据：写缓存内核</a>。</p>
+<h2 id="worked">不播放也能核对：一次完整计算</h2>
+<p>默认查询 Q₃=[1,0]。K/V 是投影后的数字，不是 token ID。先按块表取出正确的 K，再做 q·k/√2；softmax 沿这条请求的可见位置计算，最后用同一组权重汇总 V。</p>
+<div class="table-scroll"><table><thead><tr><th>时间位置</th><th>物理槽</th><th>K</th><th>V</th><th>q·k/√2</th><th>softmax 权重≈</th></tr></thead><tbody>
+<tr><td>0</td><td>6</td><td>[1,0]</td><td>[1,0]</td><td>0.7071</td><td>0.2863</td></tr>
+<tr><td>1</td><td>7</td><td>[0,1]</td><td>[0,2]</td><td>0</td><td>0.1412</td></tr>
+<tr><td>2</td><td>0</td><td>[1,1]</td><td>[2,1]</td><td>0.7071</td><td>0.2863</td></tr>
+<tr><td>3</td><td>1</td><td>[1,−1]</td><td>[1,3]</td><td>0.7071</td><td>0.2863</td></tr>
+</tbody></table></div>
+<div class="equation">O₃ = a₀V₀ + a₁V₁ + a₂V₂ + a₃V₃ ≈ <strong>[1.1451, 1.4274]</strong></div>
+<p>真实内核可以分块、融合，不必把这张完整权重表存入显存；表格展示的是数学关系。<strong>缓存地址换了，只要写入和读取都使用对应块表，O₃ 应相同。</strong>在动画的“更多实验”中更换物理块来验证。数值显示经过舍入，内部计算使用完整精度。</p>
+<h2 id="prefill-decode">为什么 prefill 与 decode 调用不同？</h2>
+<p>它们都在算 attention。区别是<strong>本轮有几行 Q，以及要用的 K/V 在哪里</strong>。固定 nano-vllm 提交中的路径如下：</p>
+<div class="table-scroll"><table><thead><tr><th>情境</th><th>本轮 Q</th><th>可见 K/V 从哪来</th><th>本例元数据</th></tr></thead><tbody>
+<tr><td>第一次输入 0–3<br>cold prefill</td><td>4 行</td><td>直接用本轮 packed K/V；同时写缓存供后续用</td><td>cu_q=[0,4]，cu_k=[0,4]</td></tr>
+<tr><td>缓存已有 0、1<br>本轮输入 2、3</td><td>2 行</td><td>先写新 2 行，再用块表从 cache 找到全部 4 行</td><td>cu_q=[0,2]，cu_k=[0,4]</td></tr>
+<tr><td>缓存已有 0、1、2<br>decode 输入 3</td><td>1 行</td><td>先写新 1 行，再用块表从 cache 找到全部 4 行</td><td>context_lens=[4]</td></tr>
+</tbody></table></div>
+<p>在本课程固定 nano 实现中，前两种调用 <code>flash_attn_varlen_func</code>；decode 调用 <code>flash_attn_with_kvcache</code>，并把 Q 从 <code>[B,Hq,d]</code> 用 <code>unsqueeze(1)</code> 变成 <code>[B,1,Hq,d]</code>。<strong>只增加长度为 1 的轴，不是把 Q 复制成整段历史。</strong>上述 prefill 情境每条请求各自做因果 attention，位置 2 不能看位置 3。</p>
+<p><code>cu_seqlens</code> 是 packed 请求边界的“累计行数”。例如 A 来 3 行、B 来 2 行，边界是 [0,3,5]；它让 backend 知道哪段属于谁。它不告诉缓存地址。需要时打开<a href="../reference/dimension-walkthrough.html#packed">两个请求的 packed 可点击图解</a>。<a href="../reference/source/nano-prefill-inputs.html">证据：prepare_prefill</a> · <a href="../reference/source/nano-attention.html">证据：Attention.forward</a>。</p>
+<h2 id="kernel-source">现在再看内核：每行代码只对应一个动作</h2>
+<p>这里的 kernel 指 GPU 上执行的小程序。本例的 <code>store_kvcache_kernel</code> 只负责搬 K/V，不计算 attention。每个 Triton program 负责本轮一行 K/V；这些 program 可以并行执行，动画只是为了逐行解释。</p>
+<details class="kernel-extra"><summary>展开 1：从输入行取值 → 查槽号 → 写缓存</summary>
+<pre><code># 语义等价的索引示意；为讲解简化了原函数的参数
+idx = tl.program_id(0)                 # 本轮输入行，例如 0
+slot = tl.load(slot_mapping_ptr + idx) # slot_mapping[0] = 1
+if slot == -1:
+    return                            # CUDA Graph 补齐行不写缓存
 
-<nav class="lesson-nav">
-  <a href="0003-scheduler-preemption.html">← 03 调度与抢占</a>
-  <a class="home" href="../index.html">课程索引</a>
-  <a class="right" href="0005-tensor-parallel.html">05 张量并行 →</a>
-</nav>
-
-<header>
-  <p class="kicker">课程 04 · 计算内核</p>
-  <h1>KV 到底写到了哪一格</h1>
-  <p class="dek">这一课把 <code>slot_mapping</code> 这个 int32 数组追到底：谁构造它、谁消费它、为什么 prefill 和 decode 的 FlashAttention 调用长得完全不一样。</p>
-  <p class="meta">
-    <span>约 60 分钟</span>
-    <span>源码：<code>layers/attention.py</code> · <code>model_runner.py</code> · <code>layers/sampler.py</code></span>
-    <span>前置：02、03</span>
-  </p>
-</header><!-- TEACHING-FIGURE-START --><figure class="visual"><p class="figure-question">先用小例子看：已有3份KV，新来的2行该看谁？</p><img src="../assets/diagrams/0017-2.svg" alt="已有3份KV，新来的2行该看谁？" loading="lazy"><p class="figure-read"><strong>从这里读：</strong>第一行能看0…3；第二行才允许看第4列。</p><figcaption>新query绝对位置3、4；key包含历史和当前chunk。 <a href="0017-causal-mask-and-generation.html">对应深入课 →</a></figcaption></figure><!-- TEACHING-FIGURE-END --><!-- DIMENSION-DETAIL-START --><section class="dimension-inline"><h2>把维度变化拆到每一步</h2><ol><li>QKᵀ中的转置只交换最后两根轴，沿d求和。</li><li>将逻辑矩阵与真实backend布局分开读，再追踪slot_mapping。</li></ol><div class="dimension-first"><h3>第一行只能看自己时，输出是什么？</h3><ol><li>query0只允许key0</li><li>权重变成 [1,0,0]</li><li>输出就是V0 = [1,2]</li></ol><p>先读一行；QKᵀ沿d求和，AV沿key位置求和。</p></div><details class="dimension-proof"><summary>展开完整矩阵与逐元素坐标：QKᵀ 与 AV：保留轴和收缩轴</summary><figure class="dimension-figure"><div class="diagram-scroll" tabindex="0" role="region" aria-label="QKᵀ 与 AV：保留轴和收缩轴，窄屏可横向滚动"><img src="../assets/diagrams/dim-attention.svg" alt="QKᵀ 与 AV：保留轴和收缩轴。完整展示一个 head 的 Q、K转置、分数、因果softmax、V和输出，区分第一次沿d求和和第二次沿Tk求和，给出可复算数值。" loading="lazy"></div><figcaption>完整展示一个 head 的 Q、K转置、分数、因果softmax、V和输出，区分第一次沿d求和和第二次沿Tk求和，给出可复算数值。<a href="../assets/diagrams/dim-attention.svg" target="_blank" rel="noopener">打开原图放大 ↗</a></figcaption></figure></details><p><a href="../reference/dimension-walkthrough.html#attention"><strong>打开元素级图解：矩阵、轴、索引与可点击反例 →</strong></a></p></section><!-- DIMENSION-DETAIL-END -->
-
-<h2><span class="num">1</span>一次前向需要的五样东西</h2>
-
-<p>模型本身不关心调度。它只问：<strong>这次要算哪些 token、它们在序列里的位置是什么、KV 写到哪、历史 KV 去哪读</strong>。<code>prepare_prefill()</code>[<a href="https://github.com/GeeeekExplorer/nano-vllm/blob/bb823b3/nanovllm/engine/model_runner.py#L129-L170">L129–170</a>] 把调度器的状态翻译成这五样：</p>
-
-<table>
-  <thead><tr><th>张量</th><th>形状 / 类型</th><th>作用</th></tr></thead>
-  <tbody>
-    <tr><td><code>input_ids</code></td><td>[总 token 数] int64</td><td>把所有序列的 token 首尾相接压平</td></tr>
-    <tr><td><code>positions</code></td><td>[总 token 数] int64</td><td>每个 token 的绝对位置，喂给 RoPE</td></tr>
-    <tr><td><code>cu_seqlens_q / k</code></td><td>[bs+1] int32</td><td>前缀和，标记每条序列在压平数组里的区间</td></tr>
-    <tr><td><code>slot_mapping</code></td><td>[总 token 数] int32</td><td><strong>本课主角</strong>：每个 token 的 KV 写到哪个物理槽</td></tr>
-    <tr><td><code>block_tables</code></td><td>[bs, 最大块数] int32</td><td>每条序列的块表，padding 用 -1</td></tr>
-  </tbody>
-</table>
-
-<p><code>cu_seqlens</code> 是变长 batch 的通用表示法：序列 i 的 token 落在 <code>[cu_seqlens[i], cu_seqlens[i+1])</code>。这样一次前向就能处理长度各异的序列，不需要 padding。</p>
-
-<h2><span class="num">2</span>slot_mapping 是怎么算出来的</h2>
-
-<pre><code><span class="file">model_runner.py · L151–161</span>start_block = start // self.block_size
-end_block = (end + self.block_size - 1) // self.block_size
-for i in range(start_block, end_block):
-    slot_start = seq.block_table[i] * self.block_size
-    if i == start_block:
-        slot_start += start % self.block_size      <span class="cm"># 第一块可能从中间开始</span>
-    if i != end_block - 1:
-        slot_end = seq.block_table[i] * self.block_size + self.block_size
-    else:
-        slot_end = seq.block_table[i] * self.block_size + end - i * self.block_size
-    slot_mapping.extend(range(slot_start, slot_end))</code></pre>
-
-<p>KV cache 在显存里是一个扁平的大张量：</p>
-
-<pre><code>self.kv_cache = torch.empty(2, num_layers, num_blocks, block_size, num_kv_heads, head_dim)</code></pre>
-
-<p>所以「第 <code>b</code> 个块的第 <code>j</code> 格」对应的槽号就是 <code>b * block_size + j</code>。slot_mapping 就是把每个待写入的 token 映射到这个一维槽号——<strong>它是一条序列的块表在时间维度上的展开</strong>。</p>
-
-<div class="key">
-  <span class="label">一句话</span>
-  <p>block_table 回答「这条序列的块在哪」，slot_mapping 回答「<strong>这批 token</strong> 的 KV 该写进哪个槽」。前者是静态映射，后者是这一次前向的动态展开。</p>
-</div>
-
-<h2><span class="num">3</span>写 KV：一个 30 行的 Triton kernel</h2>
-
-<pre><code><span class="file">layers/attention.py · L10–30</span>@triton.jit
-def store_kvcache_kernel(key_ptr, key_stride, value_ptr, value_stride,
-                         k_cache_ptr, v_cache_ptr, slot_mapping_ptr, D: tl.constexpr):
-    idx = tl.program_id(0)                 <span class="cm"># 第 idx 个 token</span>
-    slot = tl.load(slot_mapping_ptr + idx)
-    if slot == -1: return                  <span class="cm"># padding 槽，跳过</span>
-    key_offsets = idx * key_stride + tl.arange(0, D)
-    key = tl.load(key_ptr + key_offsets)
-    value = tl.load(value_ptr + value_offsets)
-    cache_offsets = slot * D + tl.arange(0, D)
-    tl.store(k_cache_ptr + cache_offsets, key)
-    tl.store(v_cache_ptr + cache_offsets, value)</code></pre>
-
-<p>一个 program 处理一个 token，每个 program 内部并行搬运 <code>D = num_heads * head_dim</code> 个数。为什么值得写 Triton？因为这是<strong>纯搬运</strong>：PyTorch 的索引赋值 <code>k_cache[slots] = k</code> 会触发一次 gather/scatter 的算子调度，而这里合并成一次 kernel，且没有中间张量。</p>
-
-<h2><span class="num">4</span>两次 FlashAttention，两种形状</h2>
-
-<pre><code><span class="file">layers/attention.py · L59–75</span>def forward(self, q, k, v):
-    context = get_context()
-    if k_cache.numel() and v_cache.numel():
-        store_kvcache(k, v, k_cache, v_cache, context.slot_mapping)   <span class="cm"># 先写</span>
-    if context.is_prefill:
-        if context.block_tables is not None:      <span class="cm"># 前缀缓存命中</span>
-            k, v = k_cache, v_cache               <span class="cm"># 读整块 paged cache</span>
-        o = flash_attn_varlen_func(q, k, v,
-                max_seqlen_q=context.max_seqlen_q, cu_seqlens_q=context.cu_seqlens_q,
-                max_seqlen_k=context.max_seqlen_k, cu_seqlens_k=context.cu_seqlens_k,
-                softmax_scale=self.scale, causal=True, block_table=context.block_tables)
-    else:
-        o = flash_attn_with_kvcache(q.unsqueeze(1), k_cache, v_cache,
-                cache_seqlens=context.context_lens, block_table=context.block_tables,
-                softmax_scale=self.scale, causal=True)</code></pre>
-
-<p>三个关键差异：</p>
-
-<ol>
-  <li><strong>prefill 用 <code>varlen</code></strong>：一次算 N 个 query，用 <code>cu_seqlens</code> 描述变长 batch，Q 和 K 是同一次前向里算出来的。</li>
-  <li><strong>decode 用 <code>with_kvcache</code></strong>：Q 只有 1 个 token（所以要 <code>unsqueeze(1)</code> 变成 <code>[bs, 1, heads, dim]</code>），K/V 全部从 cache 读。</li>
-  <li><strong>前缀缓存命中时 prefill 也读 cache</strong>：<code>k, v = k_cache, v_cache</code> 把「这次算的 K/V」换成「整块 cache」，再靠 <code>block_table</code> 让 kernel 只读有效部分——那些已经算过的前缀就不必重算了。</li>
-</ol>
-
-<div class="warn">
-  <span class="label">注意这个顺序</span>
-  <p>先 <code>store_kvcache</code> 写，再调注意力。所以 <code>with_kvcache</code> 读到的是<strong>包含本 token</strong> 的完整历史——decode 的第 t 步能看见位置 t 的自己，causal mask 保证它不会看见未来。</p>
-</div>
-
-<h2><span class="num">5</span>为什么 prefill 只算最后一个 token 的 logits</h2>
-
-<pre><code><span class="file">layers/embed_head.py · L56–66</span>def forward(self, x):
-    context = get_context()
-    if context.is_prefill:
-        last_indices = context.cu_seqlens_q[1:] - 1     <span class="cm"># 每条序列的最后一个位置</span>
-        x = x[last_indices].contiguous()
-    logits = F.linear(x, self.weight)
-    ...</code></pre>
-
-<p>因果注意力下，位置 i 的隐藏状态只依赖 <code>[0, i]</code>。生成第一个新 token 只需要<strong>整段 prompt 的最后一个位置</strong>的输出。如果对 4096 个位置都算 <code>vocab_size</code> 维的 logits，等于把 15 万 × 4096 的矩阵乘白做一遍——在 0.6B 模型上这只是浪费，在 100B 模型上就是灾难。</p>
-
-<p>这也是为什么 <code>ParallelLMHead</code> 在 prefill 时先 <code>gather</code> 再取：每个 rank 只持有词表的一部分，最后拼起来得到完整 logits。</p>
-
-<h2><span class="num">6</span>采样：一次「指数竞赛」</h2>
-
-<pre><code><span class="file">layers/sampler.py · L7–12</span>@torch.compile
-def forward(self, logits, temperatures):
-    logits = logits.float().div_(temperatures.unsqueeze(dim=1))
-    probs = torch.softmax(logits, dim=-1)
-    sample_tokens = probs.div_(torch.empty_like(probs).exponential_(1).clamp_min_(1e-10)).argmax(dim=-1)</code></pre>
-
-<p>看起来像技巧，其实是一个精确的数学等价：</p>
-
-<blockquote><p>若 <code>E_i ~ Exp(1)</code> 独立同分布，则 <code>argmax_i (p_i / E_i)</code> 的分布恰好是 <code>Multinomial(p)</code>。</p></blockquote>
-
-<p>这叫 <strong>exponential race</strong>（也叫 Gumbel-max 的变体）：把每个候选的「等待时间」定义为 <code>E_i / p_i</code>，谁先到就是谁。<code>p_i</code> 越大，等待时间越短，被选中的概率越大——而且严格等于 <code>p_i</code>。</p>
-
-<p>为什么不用 <code>torch.multinomial</code>？两个原因：<code>multinomial</code> 在 CUDA 上不保证与 <code>torch.compile</code> 兼容的确定性实现；而这种纯张量运算可以整体编译进一张图，省掉一次 kernel launch 和一个随机数生成器调用。</p>
-
-<div class="aside">
-  <span class="label">顺带一提</span>
-  <p><code>@torch.compile</code> 只加在采样这一步，因为它 shape 固定（<code>[bs, vocab]</code>）、逻辑简单，是最安全的编译目标。整模型编译是 vLLM 的路线，风险大得多。</p>
-</div>
-
-<h2><span class="num">7</span>练习 A · 手算 slot_mapping</h2>
-
-<p><code>block_size = 4</code>。序列块表 <code>[7, 9]</code>，已缓存 0 个 token，本轮要算 6 个 token（整段 prompt）。写出 slot_mapping。</p>
-
-<details>
-  <summary>展开：答案</summary>
-  <p><code>start = 0, end = 6</code>。第 0 块（物理块 7）覆盖 token 0–3 → 槽 <code>7*4+0 … 7*4+3 = 28,29,30,31</code>；第 1 块（物理块 9）覆盖 token 4–5 → 槽 <code>9*4+0, 9*4+1 = 36,37</code>。</p>
-  <p>结果：<code>[28,29,30,31,36,37]</code>。注意物理上不连续——这正是分页的意义。</p>
-  <p>如果这轮是 chunked prefill 的第二块（已缓存 4 个 token，本轮算 2 个），则 <code>start=4, end=6</code>，<code>start_block=1</code>，<code>start % block_size = 0</code>，结果同样是 <code>[36,37]</code>。</p>
-</details>
-
-<h2><span class="num">8</span>练习 B · 闭卷测验</h2>
-
-<div class="quiz" data-quiz="attention"></div>
-
-<h2><span class="num">9</span>练习 C · 代码寻宝</h2>
-
-<details>
-  <summary>1. <code>prepare_decode</code> 的 slot_mapping 为什么只有一个元素？</summary>
-  <p>decode 每序列只写 1 个 token 的 KV，所以每条序列对应一个槽：<code>block_table[-1] * block_size + last_block_num_tokens - 1</code>（model_runner L181）。<code>last_block_num_tokens</code> 是最后一块里已有的 token 数，减 1 得到这个 token 的 0-based 槽内偏移。</p>
-</details>
-
-<details>
-  <summary>2. 如果 <code>block_size</code> 和 FlashAttention 的 block 粒度不一致，会发生什么？</summary>
-  <p>FlashAttention 的 <code>block_table</code> 参数会按它自己的粒度去索引 KV cache。如果两者对不上，读到的是错位的 K/V——不会报错，只会默默输出胡话。这就是 config.py 里 <code>assert self.kvcache_block_size % 256 == 0</code> 存在的原因。</p>
-</details>
-
-<details>
-  <summary>3. 为什么采样前要 <code>logits.float()</code>？</summary>
-  <p>logits 可能是 bf16，直接除以 temperature 会损失精度，softmax 在低精度下更容易溢出或产生 0 概率。转成 fp32 再算，代价很小（只在最后一步做）。</p>
-</details>
-
-<h2><span class="num">10</span>面试复述卡</h2>
-
-<p><strong>「PagedAttention 的 kernel 怎么知道 KV 在哪？」</strong></p>
-
-<details>
-  <summary>展开：30 秒版本</summary>
-  <p>「推理时 KV 存在一个大张量里，按块切分、物理上不连续。注意力 kernel 拿到的是 block_table——每条序列的逻辑块到物理块映射，加上这次的 slot_mapping——每个待写 token 到物理槽的一维索引。写入时 Triton kernel 按 slot 逐 token 搬运；读取时 FlashAttention 用 block_table 做间接寻址，所以它能在分页的显存上直接算注意力，不需要先拼成连续内存。」</p>
-</details>
-
-<div class="ask-teacher">
-  <p><strong>想深挖就问</strong>：「FlashAttention 内部怎么处理 block_table？」——那是 kernel 细节，我会给你论文对应章节，不会要求你手写。</p>
-</div>
-
-<footer class="lesson-footer">
-  <h3>主源与延伸</h3>
-  <ul>
-    <li><strong>主源（必读）</strong>：<code>layers/attention.py</code> 全文 75 行 + <code>model_runner.py</code> 的准备工作。</li>
-    <li>论文：FlashAttention（IO-aware 的分块思路）。</li>
-    <li>术语：<a href="../reference/glossary.html#memory">Slot mapping</a>。</li>
-    <li>下一课：<strong>05 · 张量并行</strong>——两张卡怎么切权重、怎么同步、怎么传指令。</li>
-  </ul>
-</footer>
-
-</div>
-<script src="../assets/quiz.js?v=2"></script>
-<script>
-CourseQuiz.mount('[data-quiz="attention"]', {
-  questions: [
-    {
-      q: '`slot_mapping` 里的每个数字表示：',
-      options: [
-        'token 在序列里的位置',
-        'KV 缓存中的物理槽号',
-        '逻辑块到物理块的映射',
-        '这条序列占用的块数量'
-      ],
-      answer: 1,
-      why: ' 它是 `block_table[i] * block_size + 偏移` 的展开，直接指向 KV cache 扁平张量里的一行。'
-    },
-    {
-      q: 'prefill 命中前缀缓存时，传给 FlashAttention 的 K/V 是：',
-      options: [
-        '本次前向刚算出的 K/V',
-        '整块 KV cache 张量',
-        '空张量，靠 block_table 取',
-        '解码阶段缓存下来的 K/V'
-      ],
-      answer: 1,
-      why: ' `k, v = k_cache, v_cache`，再配合 `block_table` 让 kernel 只读有效部分，从而跳过已缓存前缀的计算。'
-    },
-    {
-      q: 'decode 时 `q.unsqueeze(1)` 的作用是：',
-      options: [
-        '把 batch 维扩成序列维',
-        '补齐 head 维度',
-        '把 1 个 token 变成长度 1 的序列',
-        '让 q 和 k_cache 精度一致'
-      ],
-      answer: 2,
-      why: ' `flash_attn_with_kvcache` 期望 q 的形状是 `[batch, seqlen, heads, dim]`；decode 的 seqlen 恒为 1。'
-    },
-    {
-      q: '采样时用 `probs / Exp(1)` 再取 argmax，等价于：',
-      options: [
-        '按概率做多项式采样',
-        '贪心取概率最大的 token',
-        '按温度做截断采样',
-        '均匀随机选一个 token'
-      ],
-      answer: 0,
-      why: ' 这是 exponential race：每个候选的等待时间 `E_i / p_i` 谁最小谁胜出，概率恰好等于 `p_i`。'
-    },
-    {
-      q: 'prefill 只对每条序列的最后一个位置算 logits，是因为：',
-      options: [
-        '前面的位置不需要写 KV',
-        '因果注意力下只需最后一位置',
-        '这样可以节省 KV 显存',
-        '分词器只接受最后一个 token'
-      ],
-      answer: 1,
-      why: ' 因果 mask 保证位置 i 只依赖 `[0, i]`，所以生成下一个 token 只需要整段 prompt 最后一位的隐藏状态。'
-    }
-  ]
-});
-</script>
-<script src="../assets/highlight.js?v=2"></script>
-<script src="../assets/lesson-ui.js?v=2"></script>
-</body>
-</html>
+# D = Hkv * head_dim：这一行的全部 KV-head 通道
+key_offsets = idx * key_stride + tl.arange(0, D)
+key = tl.load(key_ptr + key_offsets)   # 从输入行 0 取出 K3
+cache_offsets = slot * D + tl.arange(0, D)
+tl.store(k_cache_ptr + cache_offsets, key) # 写到缓存行 1
+# V 使用自己的输入 stride，写到 V cache 的同一 slot</code></pre>
+<p>本例 Hkv=1、head_dim=2，所以 D=2；slot 1 的元素偏移是 [2,3]。实际指针按元素类型寻址，不直接把“2”当字节数。K cache 与 V cache 是两份存储；每层也有自己的 cache。<a href="../reference/source/nano-store-kv.html">打开原始内核与断言</a>。</p>
+<p><code>slot=-1</code> 是不写入的哨兵，不是合法槽号。固定版本在 CUDA Graph replay 前先把所有槽填成 −1，再填真实输入行，避免补齐行污染 KV。<a href="../reference/source/nano-graph-replay.html">打开 graph replay 证据</a>。</p></details>
+<details class="kernel-extra"><summary>展开 2：同一条语义，三个 backend 入口条件</summary>
+<pre><code># Attention.forward 的教学伪代码，参数已省略
+store_kvcache(k, v, cache, slot_mapping)  # 正常分配cache后，先写本轮新KV
+if is_prefill:
+    if block_tables is not None:         # 有缓存前缀
+        k, v = k_cache, v_cache
+    o = flash_attn_varlen_func(q, k, v, causal=True, ...)
+else:
+    o = flash_attn_with_kvcache(q.unsqueeze(1), k_cache, v_cache, ...)</code></pre>
+<p>cold prefill 虽然写 cache，但这次 attention 仍直接读本轮 K/V；prefix prefill 与 decode 才在图中沿块表读缓存。原函数还检查 cache 是否已分配，warmup 不应照搬此简化行。<a href="../reference/source/nano-attention.html">对照完整函数</a>。</p></details>
+<h2 id="after-attention">算出的 O，离“下一个 token”还有多远？</h2>
+<ol class="kernel-after"><li><b>本层 Attention 输出 O</b>：本例是 [1.1451,1.4274]，仍是浮点特征。</li><li><b>完成模型计算</b>：合 head、O 投影、残差、FFN；继续后续层，最后 norm。</li><li><b>LM head</b>：最后位置的 hidden 投影到词表，产生 logits。</li><li><b>Sampler</b>：按温度与采样策略选出一个 token ID，下一轮再把它作为新输入。</li></ol>
+<p>生成下一个 token 只需每条请求最后一行的 logits；并不是 prefill 只算了最后一个 token 的 hidden。前面位置的计算为后面提供了 K/V。<a href="../reference/source/nano-lm-head.html">证据：ParallelLMHead</a> · <a href="../lessons/0023-logits-sampling.html">继续学习采样细节</a>。</p>
+<details class="kernel-extra"><summary>可选：原采样函数中的“指数竞赛”</summary><p>本课程固定 nano 版本先对 logits/temperature 做 softmax，再生成独立 Exp(1) 噪声，用 <code>argmax(probs/noise)</code> 取样。它等价于指数竞赛的 argmin(noise/probs)，是按类别概率采样的方法；不是 argmax(probs)，也不是 attention 的 softmax。本课无需先掌握这个推导。<a href="https://github.com/GeeeekExplorer/nano-vllm/blob/bb823b3e06983d71485a8e1f23715ebd87d98ef8/nanovllm/layers/sampler.py">固定采样源码</a>。</p></details>
+<h2 id="practice">合上动画，先预测，再核对</h2>
+<section class="lab" data-number-check data-answer="7" data-tolerance="0" data-explain="位置3 → 逻辑块1，table[1]=3，偏移1，因此slot=3×2+1=7。本轮行号不参与缓存槽计算。"><label for="slot-answer-04">另一张块表 [4,3]、块长 2：位置 3 的新 KV 写到哪个 slot？</label><div class="check-input"><input type="number" id="slot-answer-04" step="1" aria-describedby="feedback-04"><button type="button">核对结果</button></div><p id="feedback-04" class="answer-feedback" role="status"></p></section>
+<div class="quiz"></div><script type="application/json" data-quiz-config>{"questions": [{"q": "本轮第0行输入，是请求内位置3。块长2，块表[3,0]，它的KV写到哪个slot？", "options": ["物理槽 0", "物理槽 1", "物理槽 3", "物理槽 6"], "answer": 1, "why": "逻辑块=3//2=1；物理块=table[1]=0；偏移=3%2=1，所以slot=0×2+1=1。本轮行号0不是slot。"}, {"q": "decode只来了一个新Q。旧KV已有3份，新KV刚写入。这个Q会读取多少份KV？", "options": ["只读 1 份", "只读 2 份", "只读 3 份", "共读 4 份"], "answer": 3, "why": "读取位置0、1、2、3的K/V，包括刚写入的自己。输入只有1行，不代表历史长度只有1。"}, {"q": "这个Attention内核直接输出的是什么？", "options": ["新的特征向量", "下个token编号", "全部词表概率", "新的缓存块表"], "answer": 0, "why": "输出O是V的加权和。之后还有O投影、残差、FFN、后续层与最终norm，再到LM head和采样。"}]}</script>
+<details><summary>再解释一遍：为什么“只输入1行，却要读4行KV”？</summary><p>只有位置3需要新做投影与本轮前向，所以输入只有1行。位置3的Q仍要与全部可见位置0–3匹配，再按权重汇总对应V；前三份KV来自缓存，不用重新投影。</p></details>
+<h2 id="local">在 WSL 复现同一个小例子</h2><pre><code>python3 labs/kernel_lab.py --self-test
+python3 labs/kernel_lab.py --mode decode
+python3 labs/kernel_lab.py --mode prefill --query 1
+python3 labs/kernel_lab.py --mode prefix --query 2
+python3 labs/kernel_lab.py --relocate</code></pre>
+<p>仅用 Python 标准库，打印输入行、position、slot_mapping、读取槽顺序、分数、权重和 O。检查分页/连续读取等价、物理块重排不变、因果 mask、写新 KV 的必要性与 −1 哨兵。它验证数值逻辑，不执行 Triton，不测 4070 Ti 性能。</p>
+<h2 id="evidence">源码寻宝：先找到三处，再解释职责</h2><ol><li><a href="../reference/source/nano-decode-inputs.html">prepare_decode</a>：找 positions、context_lens、slot_mapping 的来源。</li><li><a href="../reference/source/nano-store-kv.html">store_kvcache</a>：找 idx 与 slot；解释为什么不能用 idx 当缓存地址。</li><li><a href="../reference/source/nano-attention.html">Attention.forward</a>：找写缓存和读缓存的先后顺序。</li></ol>
+<p class="source-note">以上均依据 nano-vllm 固定提交 <code>bb823b3</code>；教学块长与数值不代表真实配置。<a href="https://github.com/GeeeekExplorer/nano-vllm/blob/bb823b3e06983d71485a8e1f23715ebd87d98ef8/nanovllm/layers/attention.py">主源：Attention 原始文件</a>。需要完整轴与布局时，再打开<a href="../reference/dimension-walkthrough.html#attention">逐元素 attention</a>和<a href="../reference/dimension-walkthrough.html#paged">分页存储图</a>。</p>
+<div class="ask-teacher"><strong>随时追问。</strong>告诉我“动画第几步 + 你认为数据应该去哪一格 + 图里哪条关系断了”，我们就从那一格继续拆。</div><nav class="lesson-nav"><a href="0003-scheduler-preemption.html">← 03 调度与抢占</a><a href="../index.html">课程索引</a><a href="0005-tensor-parallel.html">05 张量并行 →</a></nav></main><script src="../assets/quiz.js"></script><script src="../assets/explorers.js"></script><script src="../assets/highlight.js?v=2"></script><script src="../assets/lesson-ui.js?v=2"></script></body></html>

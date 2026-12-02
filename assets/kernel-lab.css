@@ -1,0 +1,94 @@
+/* Follow a single token through cache storage and attention. No automatic playback. */
+.kernel-roles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin:1.3rem 0; font-family:var(--sans); }
+.kernel-roles p { margin:0; padding:1rem; background:#f0f4f5; border-top:3px solid #386780; }
+.kernel-roles b,.kernel-roles span { display:block; }
+.kernel-roles span { font-size:.86rem; margin-top:.4rem; }
+.kernel-lab { border:1px solid #aebfc6; border-top:4px solid #245c78; background:#fff; padding:1.2rem; font-family:var(--sans); margin:1.5rem 0; }
+.kernel-lab h3 { margin:.25rem 0 .5rem; font-size:1.18rem; }
+.kernel-lab p { margin:.55rem 0; }
+.kernel-options,.kernel-controls { display:flex; gap:.6rem 1rem; flex-wrap:wrap; align-items:end; }
+.kernel-options label { display:flex; flex-direction:column; gap:.3rem; font-size:.82rem; max-width:100%; }
+.kernel-lab select,.kernel-lab button { font:inherit; min-height:44px; border:1px solid #8ba3ae; border-radius:3px; padding:.5rem .65rem; background:#fff; color:#20343e; }
+.kernel-lab select { max-width:100%; }
+.kernel-lab button { cursor:pointer; }
+.kernel-lab button:disabled { cursor:default; opacity:.45; }
+.kernel-controls { margin:.9rem 0; align-items:center; position:sticky; top:.4rem; background:#fff; z-index:5; padding:.4rem 0; }
+.kernel-controls [data-action=play] { background:#245c78; color:white; border-color:#245c78; min-width:6.7rem; }
+.kernel-count { font-size:.8rem; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+.kernel-steps { display:flex; flex-wrap:wrap; gap:.3rem; margin:.8rem 0; }
+.kernel-steps button { min-height:36px; font-size:.78rem; padding:.4rem .65rem; border-color:#d6e0e4; }
+.kernel-steps button[aria-current=step] { background:#e5eef3; border-color:#245c78; font-weight:600; box-shadow:inset 0 -2px #245c78; }
+.kernel-narration { border-left:4px solid #a63a2a; padding:.6rem 1rem; background:#fbf4ee; min-height:6.9rem; }
+.kernel-narration h4 { font-size:1rem; margin:0 0 .35rem; }
+.kernel-narration p { font: .87rem/1.7 var(--sans); margin:0; }
+.kernel-diagram { position:relative; padding:1rem 30px 34px; border-bottom:1px solid var(--rule); color:#20343e; }
+.kernel-top { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.kernel-node { padding:.8rem; border:1px solid #9fb2bd; background:#edf3f6; font-size:.82rem; position:relative; }
+.kernel-node strong { font-size:.92rem; display:block; margin-bottom:.3rem; }
+.kernel-node[data-node=kv] { background:#f6eee5; border-color:#c6ac8f; }
+.kernel-values { font: .85rem var(--mono); }
+.kernel-address { font-size:.86rem; text-align:center; padding:1rem .2rem; min-height:4.5rem; }
+.kernel-address code { font-size:.87em; }
+.kernel-cache-title { font-size:.82rem; display:flex; justify-content:space-between; gap:1rem; margin-bottom:.5rem; }
+.kernel-cache-title span { color:var(--ink-soft); font-size:.77rem; }
+.kernel-cache { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+.kernel-block { border:1px solid #c5cfd2; padding:.5rem; min-width:0; background:#fafbf9; }
+.kernel-block-head { font-size:.76rem; color:#52636b; margin-bottom:.45rem; }
+.kernel-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem; }
+.kernel-slot { min-height:4.5rem; border:1px dashed #c8d0d3; background:white; text-align:center; padding:.3rem .1rem; font-size:.72rem; position:relative; }
+.kernel-slot small { display:block; font-size:.66rem; color:#53636b; }
+.kernel-slot b { display:block; font-size:.8rem; margin-top:.25rem; }
+.kernel-slot.has-kv { border-style:solid; background:#e9f1ed; border-color:#a3b9ac; }
+.kernel-slot.is-new { background:#f9e3ce; border-color:#ab764a; }
+.kernel-slot.is-read { outline:3px solid #245c78; outline-offset:1px; }
+.kernel-slot.is-target { outline:3px solid #a63a2a; outline-offset:1px; }
+.kernel-wire { position:absolute; inset:0; pointer-events:none; overflow:visible; width:100%; height:100%; }
+.kernel-wire path { fill:none; stroke-width:2; }
+.kernel-wire .write { stroke:#a63a2a; }
+.kernel-wire .read { stroke:#245c78; }
+.kernel-math { margin-top:1rem; }
+.kernel-math table { width:100%; margin:.6rem 0; font-size:.81rem; font-variant-numeric:tabular-nums; }
+.kernel-math th,.kernel-math td { padding:.5rem .65rem; }
+.kernel-math table { min-width:560px; }
+.kernel-math td,.kernel-math th { white-space:nowrap; }
+.kernel-readout { padding:.8rem 1rem; margin-top:.5rem; background:#edf3f6; font-size:.85rem; border-left:3px solid #245c78; }
+.kernel-diagram[hidden],.kernel-math[hidden],.kernel-readout[hidden] { display:none; }
+.kernel-math tr.is-current { background:#eef4f7; outline:2px solid #245c78; outline-offset:-2px; }
+.kernel-math tr.is-future { color:#6d7376; background:#f4f3f0; }
+.kernel-math-caption { font-size:.8rem; }
+.kernel-output { background:#edf3ed; border-left:3px solid #497357; padding:.8rem 1rem; font-size:.88rem; }
+.kernel-debug { margin:.9rem 0 0; font-size:.83rem; }
+.kernel-debug summary,.kernel-extra summary { cursor:pointer; min-height:44px; padding:.65rem .1rem; }
+.kernel-debug .kernel-options { padding:.5rem 0; }
+.kernel-metadata { font: .77rem/1.8 var(--mono); background:#f5f5f1; padding:.8rem; overflow-wrap:anywhere; }
+.kernel-note { font-size:.77rem; color:#59696f; }
+.kernel-extra { border-top:1px solid var(--rule); margin:1rem 0; }
+.kernel-after li { margin:.7rem 0; }
+.kernel-after b { color:#245c78; }
+@media(max-width:800px) {
+ .kernel-diagram { padding-left:22px; padding-right:22px; }
+ .kernel-lab { padding:.85rem; }
+ .kernel-narration { min-height:8rem; }
+}
+@media(max-width:520px) {
+ .kernel-roles { grid-template-columns:1fr; gap:.5rem; }
+ .kernel-roles p { padding:.7rem; }
+ .kernel-top { grid-template-columns:1fr; gap:.6rem; }
+ .kernel-cache { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .kernel-options { display:block; }
+ .kernel-options label { margin:.65rem 0; }
+ .kernel-options select { width:100%; }
+ .kernel-cache-title { display:block; }
+ .kernel-cache-title span { display:block; margin-top:.25rem; }
+ .kernel-narration { min-height:9rem; }
+ .kernel-diagram { padding-left:18px; padding-right:18px; }
+ .kernel-block { padding:.4rem; }
+ .kernel-steps button { min-height:44px; }
+ .kernel-controls { gap:.4rem; }
+ .kernel-controls button { font-size:.86rem; }
+}
+@media print {
+ .kernel-lab { display:none; }
+ .kernel-extra { break-inside:avoid; }
+}
+@media(prefers-reduced-motion:reduce) { .kernel-lab * { animation:none!important; transition:none!important; } }
