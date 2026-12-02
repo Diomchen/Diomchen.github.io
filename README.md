@@ -2,7 +2,7 @@
 
 网站：https://diomchen.github.io/
 
-36节中文课，54张SVG，维度与成本交互图解、nano-vllm/vLLM/DeepInfer固定源码摘录，以及CPU与CUDA合成实验脚本。
+36节中文课，66张SVG，维度与成本交互图解、nano-vllm/vLLM/DeepInfer固定源码摘录，以及CPU与CUDA合成实验脚本。
 
 - [学习入口](index.html)
 - [使用、下载和固定源码准备](reference/start-here.html)

@@ -1,4 +1,14 @@
 /* Follow a single token through cache storage and attention. No automatic playback. */
+/* White paper, aligned state arrays; three panels reflow rather than shrink. */
+.kernel-paper { margin:1.6rem 0 2rem; background:#fff; padding:.7rem .35rem .6rem; break-inside:avoid; }
+.kernel-paper-panels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; }
+.kernel-paper-panels img { display:block; width:100%; min-width:0; height:auto; }
+.kernel-paper figcaption { padding:.2rem .65rem; font-size:.81rem; }
+.kernel-takeaway { padding:.65rem 0 .65rem 1rem; border-left:3px solid #f1ba94; font-family:var(--sans); font-size:.94rem; }
+@media (max-width:1000px) {
+ .kernel-paper-panels { grid-template-columns:1fr; gap:1.1rem; }
+ .kernel-paper-panels img { max-width:460px; margin:0 auto; }
+}
 .kernel-roles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin:1.3rem 0; font-family:var(--sans); }
 .kernel-roles p { margin:0; padding:1rem; background:#f0f4f5; border-top:3px solid #386780; }
 .kernel-roles b,.kernel-roles span { display:block; }
@@ -38,8 +48,8 @@
 .kernel-slot { min-height:4.5rem; border:1px dashed #c8d0d3; background:white; text-align:center; padding:.3rem .1rem; font-size:.72rem; position:relative; }
 .kernel-slot small { display:block; font-size:.66rem; color:#53636b; }
 .kernel-slot b { display:block; font-size:.8rem; margin-top:.25rem; }
-.kernel-slot.has-kv { border-style:solid; background:#e9f1ed; border-color:#a3b9ac; }
-.kernel-slot.is-new { background:#f9e3ce; border-color:#ab764a; }
+.kernel-slot.has-kv { border-style:solid; background:var(--position-color,#e9f1ed); border-color:#a3b9ac; }
+.kernel-slot.is-new { border:2px solid #654e3e; }
 .kernel-slot.is-read { outline:3px solid #245c78; outline-offset:1px; }
 .kernel-slot.is-target { outline:3px solid #a63a2a; outline-offset:1px; }
 .kernel-wire { position:absolute; inset:0; pointer-events:none; overflow:visible; width:100%; height:100%; }

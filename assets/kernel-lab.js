@@ -2,6 +2,7 @@
 (() => {
  'use strict';
  const K=[[1,0],[0,1],[1,1],[1,-1]],V=[[1,0],[0,2],[2,1],[1,3]],Q=[[1,0],[0,1],[1,1],[1,0]];
+ const positionColors=['#9FC5E5','#B5C4E5','#ACCF9C','#F6C4A3'];
  const starts={decode:3,prefill:0,prefix:2},labels=['本轮输入','算写入地址','写 K/V','取回 K/V','算分数','归一化','汇总输出'],groups=[0,1,2,3,7,8,9];
  const fmt=x=>Number(x).toFixed(4),vec=a=>'['+a.join(', ')+']',sub=i=>'₀₁₂₃'[i];
  function model(mode='decode',query=3,relocate=false){
@@ -30,7 +31,7 @@
    const q='Q'+sub(state.query),row=state.query-m.start,slots=m.slotMapping.join(', '),cold=state.mode==='prefill';
    if(state.frame===0)return ['先只认本轮新来的行',`${state.mode==='decode'?'缓存已有位置0、1、2。本轮只有位置3这一行。':state.mode==='prefix'?'缓存已有位置0、1，本轮新算位置2、3两行。':'还没有历史缓存，本轮同时新算位置0、1、2、3。'}选中的 ${q}=${vec(m.q)}。${q} 用来提问；对应 K/V 要保存，旧 Q 不放进 KV Cache。`];
    if(state.frame===1)return ['输入第 '+row+' 行，为什么要写到 slot '+m.slots[state.query]+'？',`先用请求内位置 ${state.query} 算逻辑块与偏移，再查块表 ${vec(m.table)}。本轮 slot_mapping=${vec(m.slotMapping)}；第 ${row} 个元素告诉第 ${row} 行 K/V 的写入地址。`];
-   if(state.frame===2)return ['把新 K/V 写进去，旧 K/V 留在原地',`本轮位置 ${m.positions.join('、')} 的 K/V 写入槽 ${slots}。橙色表示本轮新写的行，绿色表示历史行；移动点追踪选中的位置 ${state.query}。${cold?'注意：这次 cold prefill 虽然写缓存，但马上做 attention 时仍直接读本轮 K/V。':'接下来从已经包含新行的缓存读取。'}`];
+   if(state.frame===2)return ['把新 K/V 写进去，旧 K/V 留在原地',`本轮位置 ${m.positions.join('、')} 的 K/V 写入槽 ${slots}。颜色沿用上方分图，固定表示位置0、1、2、3；加粗边框标出本轮新写的行，移动点追踪位置 ${state.query}。${cold?'注意：这次 cold prefill 虽然写缓存，但马上做 attention 时仍直接读本轮 K/V。':'接下来从已经包含新行的缓存读取。'}`];
    if(state.frame<7){
     const t=state.frame-3;
     if(t>state.query)return ['位置 '+t+' 在未来，不能参与这个 Q 的汇总',`选中的 query 在位置 ${state.query}，位置 ${t} 晚于它。因果 mask 将该项排除，最终权重为0。它可能已为别的 query 写入缓存，但不能因此变成当前 query 可见的历史。`];
@@ -62,14 +63,16 @@
    root.querySelectorAll('[data-group]').forEach(b=>{if(+b.dataset.group===currentGroup)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
    const [title,description]=narration(m);one('.kernel-narration').innerHTML='<h4>'+title+'</h4><p>'+description+'</p>';
    one('[data-node=q]').innerHTML=`<strong>正在追踪 Q${sub(state.query)} · 请求内位置 ${state.query}</strong><span class="kernel-values">${vec(m.q)}</span><br>它在本轮输入的第 ${state.query-m.start} 行`;
+   one('[data-node=q]').style.background=positionColors[state.query];
    const displayed=state.mode==='prefill'&&read>=0&&read<=state.query?read:state.query;
    one('[data-node=kv]').innerHTML=`<strong>本轮新 K/V · ${m.positions.length} 行</strong>位置 ${m.positions.join('、')} · 当前展示位置 ${displayed}<br><span class="kernel-values">K${sub(displayed)}=${vec(K[displayed])}<br>V${sub(displayed)}=${vec(V[displayed])}</span>`;
+   one('[data-node=kv]').style.background=positionColors[displayed];
    one('.kernel-address').innerHTML=state.frame===0?'先分清“本轮输入”与“历史缓存”；下一步再算地址。':`位置 <b>${state.query}</b> ÷ 块长2 → 逻辑块 <b>${Math.floor(state.query/2)}</b>、偏移 <b>${state.query%2}</b><br>table[${Math.floor(state.query/2)}]=<b>${m.table[Math.floor(state.query/2)]}</b> → slot=<b>${m.slots[state.query]}</b>`;
    let blocks='';for(const block of [...m.table].sort((a,b)=>a-b)){
     let cells='';for(let offset=0;offset<2;offset++){
      const slot=block*2+offset,t=m.slots.indexOf(slot),exists=t>=0&&(t<m.start||state.frame>=2),isNew=exists&&t>=m.start;
      const cls=[exists?'has-kv':'',isNew?'is-new':'',state.frame===2&&t===state.query?'is-target':'',read>=0&&read===t&&t<=state.query&&state.mode!=='prefill'?'is-read':''].join(' ');
-     cells+=`<div class="kernel-slot ${cls}" data-slot="${slot}"><small>槽 ${slot}</small>${exists?`<b>K${sub(t)}/V${sub(t)}</b><span>位置 ${t}</span>`:'<b>空</b>'}</div>`;
+     cells+=`<div class="kernel-slot ${cls}" data-slot="${slot}" style="--position-color:${positionColors[t]}"><small>槽 ${slot}</small>${exists?`<b>K${sub(t)}/V${sub(t)}</b><span>位置 ${t}</span>`:'<b>空</b>'}</div>`;
     }
     blocks+=`<div class="kernel-block"><div class="kernel-block-head">物理块 ${block}</div><div class="kernel-slots">${cells}</div></div>`;
    }one('.kernel-cache').innerHTML=blocks;

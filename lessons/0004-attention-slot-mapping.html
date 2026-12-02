@@ -1,7 +1,7 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>04 · KV 写入与 Attention 动态图解</title><link rel="stylesheet" href="../assets/course.css?v=2"><link rel="stylesheet" href="../assets/deep-dive.css"><link rel="stylesheet" href="../assets/dimensions.css"><link rel="stylesheet" href="../assets/kernel-lab.css"><script defer src="../assets/kernel-lab.js"></script></head><body><a class="skip-link" href="#main">跳到正文</a><main class="page" id="main"><nav class="lesson-nav"><a href="0003-scheduler-preemption.html">← 03 调度与抢占</a><a href="../index.html">课程索引</a><a href="0005-tensor-parallel.html">05 张量并行 →</a></nav><header>
-<p class="kicker">课程 04 · 计算内核 · 图解重写 2026-12-02</p>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>04 · KV 写入与 Attention 分图图解</title><link rel="stylesheet" href="../assets/course.css?v=2"><link rel="stylesheet" href="../assets/deep-dive.css"><link rel="stylesheet" href="../assets/dimensions.css"><link rel="stylesheet" href="../assets/kernel-lab.css"><script defer src="../assets/kernel-lab.js"></script></head><body><a class="skip-link" href="#main">跳到正文</a><main class="page" id="main"><nav class="lesson-nav"><a href="0003-scheduler-preemption.html">← 03 调度与抢占</a><a href="../index.html">课程索引</a><a href="0005-tensor-parallel.html">05 张量并行 →</a></nav><header>
+<p class="kicker">课程 04 · 计算内核 · 分图图解 2026-12-03</p>
 <h1>一个新 token：KV 写到哪，Attention 又读了什么？</h1>
-<p class="dek">只追踪位置 3。看它把 K/V 存进第 1 格，再让 Q 按时间顺序读回四份 K/V，算出一个新向量。</p>
+<p class="dek">只追踪位置 3。看它把 K/V 存进 slot 1，再让 Q 按时间顺序读回四份 K/V，算出一个新向量。</p>
 <p class="meta"><span>核心图解约 15 分钟</span><span>源码与扩展按需展开</span><span>前置：02、03；知道 Q/K/V 的作用</span></p>
 </header>
 <div class="key"><span class="label">这一课只拿下一个结果</span><p>能指着图解释：<strong>slot_mapping 管新 KV 往哪写，block_table 管历史 KV 去哪找；Attention 输出向量，不直接输出 token ID。</strong></p></div>
@@ -9,11 +9,10 @@
 <p>请求 A 已处理位置 0、1、2；上一步选出了位置 3 的 token。现在把这个 token 喂回模型。在<strong>某一层</strong>，它已经投影出 Q₃、K₃、V₃。本课从这里开始，暂时不管投影怎样算。</p>
 <div class="kernel-roles"><p><b>Q₃ · 本轮提问</b><span>留在当前计算中，与各个 K 比较。</span></p><p><b>K₃ · 供匹配</b><span>存入这一层的 K cache。</span></p><p><b>V₃ · 供汇总</b><span>存入同一位置的 V cache。</span></p></div>
 <p>下面只有 <strong>1 个 head、每头 2 维、块长 2</strong>，所有数值都是教学算例。物理块号只是缓存地址，不是 token 编号；一个 slot 同时代表 K cache 和 V cache 中对应的一行。</p>
-<h2 id="animation">按“下一步”，跟着数据走</h2>
-<p>默认暂停。先走完 decode，再切换“第一次输入”和“复用前缀”。图中的移动点表示数据去向，<strong>播放速度不代表 GPU 耗时</strong>。</p>
-<section class="kernel-lab" data-kernel-lab aria-label="KV写入与Attention逐步实验">
-<p>启用 JavaScript 后可播放、逐步前进、切换情境。下面的静态算例和源码说明在离线及禁用脚本时仍可阅读。</p>
-</section>
+<h2 id="paper-overview">先沿着橙色看：写一份，读四份</h2>
+<p>颜色只标记请求中的<strong>位置</strong>：蓝色 0、淡紫 1、绿色 2、橙色 3。同一位置的 Q、K、V 仍是不同向量。下面从左到右看 (a) → (b) → (c)，手机上会按这个顺序上下排列。</p>
+<figure class="kernel-paper" data-paper-figure="flow"><div class="kernel-paper-panels"><img src="../assets/diagrams/kernel-story-flow-1.svg" width="400" height="520" alt="本轮只新增位置 3 的 Q/K/V。Q 留在计算中，K/V 分别保存。" loading="lazy"><img src="../assets/diagrams/kernel-story-flow-2.svg" width="400" height="520" alt="物理块 0 的 slot 1 从空变成 K₃/V₃，其他格不变。" loading="lazy"><img src="../assets/diagrams/kernel-story-flow-3.svg" width="400" height="520" alt="存放顺序是 2、3、0、1；读取时按时间还原为 0、1、2、3。" loading="lazy"></div><figcaption><strong>写一份，读四份</strong>。先认位置 3 的新 Q/K/V，再看 slot 1 的写入前后，最后按时间顺序取回位置 0–3。 <a href="../assets/diagrams/kernel-story-flow.svg" target="_blank" rel="noopener">查看整图 SVG ↗</a></figcaption></figure>
+<p class="kernel-takeaway"><strong>只写新的一份 K/V，是因为旧的已经有了；仍然要读四份，是因为 Q₃ 要结合位置 0–3 的信息。</strong>每个缓存格在图里合写 K/V，真实 K cache 与 V cache 是两份存储。这里仅画本请求用到的物理块 0 和 3。</p>
 <h2 id="three-indices">停一下：0、3、1 为什么同时出现？</h2>
 <p>默认 decode 只有这一行新输入，所以它的<strong>本轮行号是 0</strong>。它在请求 A 里的<strong>时间位置是 3</strong>。缓存块由分配器决定，本例它的<strong>物理槽号是 1</strong>。三个数分别回答三个问题：</p>
 <div class="table-scroll"><table><thead><tr><th>索引</th><th>默认值</th><th>回答什么</th></tr></thead><tbody><tr><td>本轮输入行 n</td><td>0</td><td>从新生成的 K/V 张量中取哪一行？</td></tr><tr><td>请求内 position</td><td>3</td><td>这是第几个位置？RoPE 使用哪个位置？</td></tr><tr><td>缓存 slot</td><td>1</td><td>这一行 K/V 放到缓存的哪格？</td></tr></tbody></table></div>
@@ -21,6 +20,7 @@
 <p><strong>写完后，读取顺序仍是时间顺序：</strong>位置 [0,1,2,3] → 物理槽 [6,7,0,1]。不是从 slot 0 一直读到 slot 3，也不是只读刚写的 slot 1。<a href="../reference/source/nano-decode-inputs.html">证据：prepare_decode</a> · <a href="../reference/source/nano-store-kv.html">证据：写缓存内核</a>。</p>
 <h2 id="worked">不播放也能核对：一次完整计算</h2>
 <p>默认查询 Q₃=[1,0]。K/V 是投影后的数字，不是 token ID。先按块表取出正确的 K，再做 q·k/√2；softmax 沿这条请求的可见位置计算，最后用同一组权重汇总 V。</p>
+<figure class="kernel-paper" data-paper-figure="math"><div class="kernel-paper-panels"><img src="../assets/diagrams/kernel-story-math-1.svg" width="400" height="520" alt="Q 的两通道和每个 K 的两通道做点积，得到每个位置的一个分数。" loading="lazy"><img src="../assets/diagrams/kernel-story-math-2.svg" width="400" height="520" alt="softmax 沿位置这一轴计算，得到四个非负权重。" loading="lazy"><img src="../assets/diagrams/kernel-story-math-3.svg" width="400" height="520" alt="每份 V 的两个通道乘同一个位置权重，然后分别按列求和。" loading="lazy"></div><figcaption><strong>四个位置，怎样变成一个两维向量？</strong>。以下省略 batch 和 head 轴：一个请求、一个 head、每头 2 维；小数显示经过舍入，计算使用完整精度。 <a href="../assets/diagrams/kernel-story-math.svg" target="_blank" rel="noopener">查看整图 SVG ↗</a></figcaption></figure>
 <div class="table-scroll"><table><thead><tr><th>时间位置</th><th>物理槽</th><th>K</th><th>V</th><th>q·k/√2</th><th>softmax 权重≈</th></tr></thead><tbody>
 <tr><td>0</td><td>6</td><td>[1,0]</td><td>[1,0]</td><td>0.7071</td><td>0.2863</td></tr>
 <tr><td>1</td><td>7</td><td>[0,1]</td><td>[0,2]</td><td>0</td><td>0.1412</td></tr>
@@ -31,6 +31,7 @@
 <p>真实内核可以分块、融合，不必把这张完整权重表存入显存；表格展示的是数学关系。<strong>缓存地址换了，只要写入和读取都使用对应块表，O₃ 应相同。</strong>在动画的“更多实验”中更换物理块来验证。数值显示经过舍入，内部计算使用完整精度。</p>
 <h2 id="prefill-decode">为什么 prefill 与 decode 调用不同？</h2>
 <p>它们都在算 attention。区别是<strong>本轮有几行 Q，以及要用的 K/V 在哪里</strong>。固定 nano-vllm 提交中的路径如下：</p>
+<figure class="kernel-paper" data-paper-figure="modes"><div class="kernel-paper-panels"><img src="../assets/diagrams/kernel-story-modes-1.svg" width="400" height="520" alt="cold prefill：全部 K/V 都由本轮输入生成，也写缓存供后续使用。这里 Q₁ 不能看未来位置 2、3。" loading="lazy"><img src="../assets/diagrams/kernel-story-modes-2.svg" width="400" height="520" alt="decode：只新算位置 3 的一行，写入后从 cache 取齐位置 0–3。" loading="lazy"><img src="../assets/diagrams/kernel-story-modes-3.svg" width="400" height="520" alt="prefix prefill：位置 0、1 来自前缀缓存，本轮补上 2、3。图中 Q₂ 仍不能看位置 3。" loading="lazy"></div><figcaption><strong>本轮来了几个 Q？K/V 从哪里读？</strong>。K/V 色块中的数字表示位置；空白虚线格＝这次没有新输入；交叉格＝对当前 query 的未来位置，被因果 mask 排除。三种情境都会写入本轮新 K/V，图中省略写入动作。 <a href="../assets/diagrams/kernel-story-modes.svg" target="_blank" rel="noopener">查看整图 SVG ↗</a></figcaption></figure>
 <div class="table-scroll"><table><thead><tr><th>情境</th><th>本轮 Q</th><th>可见 K/V 从哪来</th><th>本例元数据</th></tr></thead><tbody>
 <tr><td>第一次输入 0–3<br>cold prefill</td><td>4 行</td><td>直接用本轮 packed K/V；同时写缓存供后续用</td><td>cu_q=[0,4]，cu_k=[0,4]</td></tr>
 <tr><td>缓存已有 0、1<br>本轮输入 2、3</td><td>2 行</td><td>先写新 2 行，再用块表从 cache 找到全部 4 行</td><td>cu_q=[0,2]，cu_k=[0,4]</td></tr>
@@ -38,6 +39,11 @@
 </tbody></table></div>
 <p>在本课程固定 nano 实现中，前两种调用 <code>flash_attn_varlen_func</code>；decode 调用 <code>flash_attn_with_kvcache</code>，并把 Q 从 <code>[B,Hq,d]</code> 用 <code>unsqueeze(1)</code> 变成 <code>[B,1,Hq,d]</code>。<strong>只增加长度为 1 的轴，不是把 Q 复制成整段历史。</strong>上述 prefill 情境每条请求各自做因果 attention，位置 2 不能看位置 3。</p>
 <p><code>cu_seqlens</code> 是 packed 请求边界的“累计行数”。例如 A 来 3 行、B 来 2 行，边界是 [0,3,5]；它让 backend 知道哪段属于谁。它不告诉缓存地址。需要时打开<a href="../reference/dimension-walkthrough.html#packed">两个请求的 packed 可点击图解</a>。<a href="../reference/source/nano-prefill-inputs.html">证据：prepare_prefill</a> · <a href="../reference/source/nano-attention.html">证据：Attention.forward</a>。</p>
+<h2 id="animation">需要时，再用逐步播放核对每一格</h2>
+<p>默认暂停。先走完 decode，再切换“第一次输入”和“复用前缀”。这里保留逐步实验，方便核对上面的分图。<strong>颜色仍固定表示位置，本轮新写的格子另外加粗边框。</strong>移动点表示数据去向，播放速度不代表 GPU 耗时。</p>
+<section class="kernel-lab" data-kernel-lab aria-label="KV写入与Attention逐步实验">
+<p>启用 JavaScript 后可播放、逐步前进、切换情境。上面的分图和静态算例在离线及禁用脚本时仍可阅读。</p>
+</section>
 <h2 id="kernel-source">现在再看内核：每行代码只对应一个动作</h2>
 <p>这里的 kernel 指 GPU 上执行的小程序。本例的 <code>store_kvcache_kernel</code> 只负责搬 K/V，不计算 attention。每个 Triton program 负责本轮一行 K/V；这些 program 可以并行执行，动画只是为了逐行解释。</p>
 <details class="kernel-extra"><summary>展开 1：从输入行取值 → 查槽号 → 写缓存</summary>
@@ -81,4 +87,4 @@ python3 labs/kernel_lab.py --relocate</code></pre>
 <p>仅用 Python 标准库，打印输入行、position、slot_mapping、读取槽顺序、分数、权重和 O。检查分页/连续读取等价、物理块重排不变、因果 mask、写新 KV 的必要性与 −1 哨兵。它验证数值逻辑，不执行 Triton，不测 4070 Ti 性能。</p>
 <h2 id="evidence">源码寻宝：先找到三处，再解释职责</h2><ol><li><a href="../reference/source/nano-decode-inputs.html">prepare_decode</a>：找 positions、context_lens、slot_mapping 的来源。</li><li><a href="../reference/source/nano-store-kv.html">store_kvcache</a>：找 idx 与 slot；解释为什么不能用 idx 当缓存地址。</li><li><a href="../reference/source/nano-attention.html">Attention.forward</a>：找写缓存和读缓存的先后顺序。</li></ol>
 <p class="source-note">以上均依据 nano-vllm 固定提交 <code>bb823b3</code>；教学块长与数值不代表真实配置。<a href="https://github.com/GeeeekExplorer/nano-vllm/blob/bb823b3e06983d71485a8e1f23715ebd87d98ef8/nanovllm/layers/attention.py">主源：Attention 原始文件</a>。需要完整轴与布局时，再打开<a href="../reference/dimension-walkthrough.html#attention">逐元素 attention</a>和<a href="../reference/dimension-walkthrough.html#paged">分页存储图</a>。</p>
-<div class="ask-teacher"><strong>随时追问。</strong>告诉我“动画第几步 + 你认为数据应该去哪一格 + 图里哪条关系断了”，我们就从那一格继续拆。</div><nav class="lesson-nav"><a href="0003-scheduler-preemption.html">← 03 调度与抢占</a><a href="../index.html">课程索引</a><a href="0005-tensor-parallel.html">05 张量并行 →</a></nav></main><script src="../assets/quiz.js"></script><script src="../assets/explorers.js"></script><script src="../assets/highlight.js?v=2"></script><script src="../assets/lesson-ui.js?v=2"></script></body></html>
+<div class="ask-teacher"><strong>随时追问。</strong>告诉我“哪张图的 (a)/(b)/(c) + 你认为数据应该去哪一格”，我们就从那一格继续拆。</div><nav class="lesson-nav"><a href="0003-scheduler-preemption.html">← 03 调度与抢占</a><a href="../index.html">课程索引</a><a href="0005-tensor-parallel.html">05 张量并行 →</a></nav></main><script src="../assets/quiz.js"></script><script src="../assets/explorers.js"></script><script src="../assets/highlight.js?v=2"></script><script src="../assets/lesson-ui.js?v=2"></script></body></html>
