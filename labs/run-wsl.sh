@@ -3,6 +3,18 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 LAB_PYTHON="${LAB_PYTHON:-python3}"
 case "${1:-cpu}" in
+  workshop)
+    shift
+    "$LAB_PYTHON" labs/workshop.py all "$@"
+    ;;
+  workshop-check)
+    shift
+    "$LAB_PYTHON" labs/check_workshop.py "$@"
+    ;;
+  gpu-workshop)
+    shift
+    "$LAB_PYTHON" labs/gpu_workshop.py "$@"
+    ;;
   cpu)
     "$LAB_PYTHON" labs/scheduler_sim.py
     "$LAB_PYTHON" labs/transformer_lab.py all
@@ -18,5 +30,5 @@ case "${1:-cpu}" in
     ;;
   gpu) "$LAB_PYTHON" labs/gpu_lab.py --suite all --dtype fp32 ;;
   bf16) "$LAB_PYTHON" labs/gpu_lab.py --suite all --dtype bf16 --out labs/results/gpu-bf16 ;;
-  *) printf '%s\n' 'Usage: bash labs/run-wsl.sh [cpu|dimensions|costs|kernel|evolution|diagnose|gpu|bf16]'; exit 2 ;;
+  *) printf '%s\n' 'Usage: bash labs/run-wsl.sh [workshop|workshop-check|gpu-workshop|cpu|dimensions|costs|kernel|evolution|diagnose|gpu|bf16]'; exit 2 ;;
 esac

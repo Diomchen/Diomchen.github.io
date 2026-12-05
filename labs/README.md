@@ -2,6 +2,41 @@
 
 # 数值实验
 
+## 推荐先做：8组实验工作台
+
+[完整步骤、对照图和观察问题](../reference/experiment-workbench.html) · [作者WSL实际示例报告](results/workshop-demo/workshop-report.html)。只用Python标准库，不下载模型。
+
+```bash
+python3 labs/workshop.py all --out labs/results/workshop-mine
+python3 labs/workshop.py cache --tokens 13 --out labs/results/cache-t13
+python3 labs/workshop.py online --tokens 17 --out labs/results/online-t17
+```
+
+8组覆盖layout、cache、online、gqa、rope、quant、moe、scheduler。每组固定输入/权重，再改变一个条件，保留错误实现作为反例。生成HTML图表和逐步追踪、JSON中间值、CSV比较表。`--seed`只改随机输入/权重；`--tokens`改变适用实验的序列长度，范围4–32。layout/scheduler为固定案例；online至少9个位置。
+
+先做cache → online → gqa；接着编辑`labs/workshop_student.py`的mask、GQA组号、tile合并、MoE加权回填。检查器返回具体反例：
+
+```bash
+python3 labs/check_workshop.py mask
+python3 labs/check_workshop.py all
+# 以下检查参考实现与检查器本身；不代表你已完成TODO
+python3 labs/check_workshop.py all --reference
+python3 labs/check_workshop.py --self-test
+```
+
+退出码0=通过，1=实现错误，2=TODO未完成。`workshop_solutions.py`提供独立参考；自己尝试后再查看。保留比较结果时使用不同`--out`，同名报告会被覆盖。
+
+GPU升级入口分开扫prefill/decode、上下文和batch，显式math/flash后端；默认只需小张量，不加载模型：
+
+```bash
+python3 labs/gpu_workshop.py --plan
+python3 labs/gpu_workshop.py --diagnose
+python3 labs/gpu_workshop.py --contexts 128 512 1024 --batches 1 --out labs/results/gpu-context
+python3 labs/gpu_workshop.py --contexts 512 --batches 1 2 4 --out labs/results/gpu-batch
+```
+
+`--plan`可无torch运行；真正计时需CUDA PyTorch。BF16正确性校验后做warmup、5组CUDA event与host wall计时，报告每调用中位数/范围及allocator峰值增量。unsupported flash为skip，不静默回退。当前尚未实际执行GPU测量。
+
 ## 第04课：跟踪一行新KV
 
 配合[KV写入与Attention动态图解](../lessons/0004-attention-slot-mapping.html)，只需Python标准库：

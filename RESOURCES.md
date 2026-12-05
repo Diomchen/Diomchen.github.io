@@ -77,3 +77,9 @@
 # Transformer内部演进（37–40课）
 
 [10组对照图与时间线](reference/transformer-evolution.html)按布局、Norm、FFN、位置、KV、专家与执行层次说明原理、收益和代价。[主源核验](docs/research/transformer-evolution-2026-12-03.md)包含31项论文、官方配置与固定源码。日期区分模型发布与论文首次提交；代表性节点不等于完整发明史。
+
+## 2026-12-05 实验工作台
+
+[8组实验、4个编码任务与GPU扫参](reference/experiment-workbench.html)；[实际WSL CPU报告](labs/results/workshop-demo/workshop-report.html)。CPU仅用标准库，GPU脚本尚未实测。
+
+GPU脚本的API依据为PyTorch官方v2.7.1固定源：[后端上下文](https://github.com/pytorch/pytorch/blob/v2.7.1/torch/nn/attention/__init__.py)、[SDPA与非方阵mask](https://github.com/pytorch/pytorch/blob/v2.7.1/torch/nn/functional.py)、[allocator峰值](https://github.com/pytorch/pytorch/blob/v2.7.1/torch/cuda/memory.py)、[CUDA event毫秒](https://github.com/pytorch/pytorch/blob/v2.7.1/torch/cuda/streams.py)。这是API合约核对，不是运行兼容性或4070 Ti性能证据。

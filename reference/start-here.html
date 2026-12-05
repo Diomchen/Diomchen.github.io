@@ -1,12 +1,13 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课程使用与本地运行</title><link rel="stylesheet" href="../assets/course.css?v=2"><link rel="stylesheet" href="../assets/deep-dive.css"></head><body><main class="page"><nav class="lesson-nav"><a href="../index.html">← 课程首页</a></nav><h1>课程使用与本地运行</h1><p class="dek">40节中文课程，覆盖Transformer、nano-vllm、vLLM与DeepInfer。106张图解、交互算例与可本地运行的实验，把公式、张量形状和真实源码连起来。</p>
 <p>已懂基础可从<a href="transformer-costs.html">一次前向的消耗与瓶颈</a>开始；33–36课对照原论文与RNN/CNN，运行 <code>python3 labs/cost_lab.py --self-test</code> 核对解析账本。</p>
 <p>想知道现代模型换了什么，读<a href="transformer-evolution.html">Transformer演进史与优化图解</a>；37–40课分清任务分支、Norm/FFN、位置/KV、MoE与执行。运行 <code>bash labs/run-wsl.sh evolution</code> 做标准库验证。</p>
+<p><a href="experiment-workbench.html">新增实验工作台</a>：8组标准库对照、4个待补全函数、实际WSL报告和prefill/decode GPU扫参。</p>
 <h2>在线学习</h2><p>从<a href="../lessons/0015-transformer-tensor-contract.html">第15课</a>补齐Transformer基础，配合<a href="dimension-walkthrough.html">逐元素维度图解</a>；再按首页路线阅读推理框架。浏览器中的练习和自评无需账号，记录仅保存在当前浏览器，不会上传服务器。</p>
 <h2>下载完整课程</h2><p><a href="https://github.com/Diomchen/Diomchen.github.io/archive/refs/heads/main.zip">下载整个课程ZIP</a>，或使用Git：</p><pre><code>git clone https://github.com/Diomchen/Diomchen.github.io.git ~/vllm-learn
 cd ~/vllm-learn
 python3 labs/dimension_lab.py
 python3 labs/scheduler_sim.py</code></pre><p>这两个实验只用Python标准库。scheduler与GPU报告生成还依赖assets目录，因此应下载完整课程，不能只下载单独的.py文件。</p>
-<h2>本地浏览</h2><p>直接打开index.html即可；也可以在课程根目录运行：</p><pre><code>python3 -m http.server 8000</code></pre><p>浏览器访问 http://localhost:8000 。CPU数值实验需要NumPy；GPU实验另需适配设备的CUDA PyTorch。具体命令见<a href="local-labs.html">本地实验台</a>和<a href="../labs/LOCAL-LABS.md">实验手册</a>。</p>
+<h2>本地浏览</h2><p>直接打开index.html即可；也可以在课程根目录运行：</p><pre><code>python3 -m http.server 8000</code></pre><p>浏览器访问 http://localhost:8000 。新的workshop仅用Python标准库；旧transformer_lab/inference_lab需要NumPy，GPU实验另需适配设备的CUDA PyTorch。具体命令见<a href="local-labs.html">本地实验台</a>和<a href="../labs/LOCAL-LABS.md">实验手册</a>。</p>
 <h2 id="sources">需要完整源码时：获取课程固定提交</h2><p>在线摘录已包含关键行，完整上游仓库未打包到网站。按需选择下面相应仓库；命令在课程根目录执行，目标目录应尚不存在。完整克隆可能较大，仅读在线摘录无需执行。</p><pre><code>mkdir -p vendor
 git clone https://github.com/GeeeekExplorer/nano-vllm.git vendor/nano-vllm
 git -C vendor/nano-vllm checkout --detach bb823b3e06983d71485a8e1f23715ebd87d98ef8
